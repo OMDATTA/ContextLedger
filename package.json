@@ -1,0 +1,31 @@
+{
+  "name": "contextledger",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "test": "node tests/parity.mjs && node --test tests/analysis.test.mjs",
+    "preview": "python -m http.server 8000 --bind 127.0.0.1 --directory dist",
+    "browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "pdfjs-dist": "5.4.624",
+    "mammoth": "1.11.0",
+    "papaparse": "5.5.3",
+    "lucide-react": "0.563.0",
+    "@fontsource/source-serif-4": "5.2.8",
+    "@fontsource/ibm-plex-sans": "5.2.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/papaparse": "5.3.16",
+    "playwright": "1.56.1"
+  }
+}

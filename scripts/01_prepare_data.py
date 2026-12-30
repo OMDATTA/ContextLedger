@@ -8,10 +8,11 @@ import json
 
 import pandas as pd
 from datasets import load_dataset
-from sklearn.model_selection import train_test_split
+
 
 from _common import DATA, REPORTS, SEED
 from fnd.text import scrub
+from fnd.splits import unique_articles, partition
 
 HF_ID = "ErfanMoosaviMonazzah/fake-news-detection-dataset-English"
 
@@ -32,15 +33,8 @@ def main():
     before = len(df)
     df = df[df["n_words"] >= 30]
     short_removed = before - len(df)
-    df["dedup_key"] = df["clean"].str.lower().str.replace(r"[^a-z0-9]", "", regex=True).str[:400]
-    dup_mask = df.duplicated("dedup_key")
-    df = df[~dup_mask].reset_index(drop=True)
-
-    train, rest = train_test_split(df, test_size=0.3, stratify=df["y"], random_state=SEED)
-    cal, test = train_test_split(rest, test_size=2 / 3, stratify=rest["y"], random_state=SEED)
-    df["split"] = "train"
-    df.loc[cal.index, "split"] = "cal"
-    df.loc[test.index, "split"] = "test"
+    dup_mask = ~unique_articles(df.clean)
+    df = partition(df.loc[~dup_mask],SEED)
 
     cols = ["title", "text", "subject", "date", "year", "y", "raw", "clean", "n_words", "split"]
     df[cols].to_parquet(DATA / "processed.parquet", index=False)

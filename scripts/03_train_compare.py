@@ -23,25 +23,25 @@ rng = np.random.default_rng(SEED)
 def main():
     df = pd.read_parquet(DATA / "processed.parquet")
     df["topic"] = pd.read_parquet(DATA / "topics.parquet")["topic"].values
-    tr, cal, te = (df[df.split == s] for s in ("train", "cal", "test"))
-    ytr, ycal, yte = tr.y.values, cal.y.values, te.y.values
+    tr, valid, te = (df[df.split == s] for s in ("train", "validation", "test"))
+    ytr, yval, yte = tr.y.values, valid.y.values, te.y.values
 
     t0 = time.time()
     vec = make_tfidf()
-    Xtr = vec.fit_transform(tr.clean); Xcal = vec.transform(cal.clean); Xte = vec.transform(te.clean)
-    Ltr, Lcal, Lte = ling_matrix(tr.clean), ling_matrix(cal.clean), ling_matrix(te.clean)
+    Xtr = vec.fit_transform(tr.clean); Xval = vec.transform(valid.clean); Xte = vec.transform(te.clean)
+    Ltr, Lval, Lte = ling_matrix(tr.clean), ling_matrix(valid.clean), ling_matrix(te.clean)
     sc = LingScaler().fit(Ltr)
-    Ztr, Zcal, Zte = sc.transform(Ltr), sc.transform(Lcal), sc.transform(Lte)
+    Ztr, Zval, Zte = sc.transform(Ltr), sc.transform(Lval), sc.transform(Lte)
     print(f"features in {time.time()-t0:.0f}s, vocab={len(vec.vocabulary_)}")
 
-    # ---- small hyper-parameter search for the hybrid on the calibration split
+    # ---- small hyper-parameter search for the hybrid on the validation split
     best = None
     for C in (2.0, 8.0, 32.0):
         for w in (0.5, 1.0):
             m = LogisticRegression(C=C, max_iter=4000, class_weight="balanced")
             m.fit(hybrid(Xtr, Ztr, w), ytr)
-            f = f1_score(ycal, m.predict(hybrid(Xcal, Zcal, w)), average="macro")
-            print(f"  hybrid C={C} w={w} cal macroF1={f:.4f}")
+            f = f1_score(yval, m.predict(hybrid(Xval, Zval, w)), average="macro")
+            print(f"  hybrid C={C} w={w} validation macroF1={f:.4f}")
             if best is None or f > best[0]:
                 best = (f, C, w)
     _, C_best, W_best = best
@@ -90,8 +90,11 @@ def main():
         if len(np.unique(yte[mte])) < 2:
             continue
         m = LogisticRegression(C=C_best, max_iter=4000, class_weight="balanced")
-        m.fit(hybrid(Xtr[mtr], Ztr[mtr], W_best), ytr[mtr])
-        p = m.predict_proba(hybrid(Xte[mte], Zte[mte], W_best))[:, 1]
+        subvec = make_tfidf()
+        subset = subvec.fit_transform(tr.clean.iloc[mtr])
+        scaler = LingScaler().fit(Ltr[mtr])
+        m.fit(hybrid(subset, scaler.transform(Ltr[mtr]), W_best), ytr[mtr])
+        p = m.predict_proba(hybrid(subvec.transform(te.clean.iloc[mte]), scaler.transform(Lte[mte]), W_best))[:, 1]
         in_dist = hyb.predict_proba(hybrid(Xte[mte], Zte[mte], W_best))[:, 1]
         s_out, s_in = scores(yte[mte], p), scores(yte[mte], in_dist)
         holdout.append({"topic": int(k), "label": ", ".join(topic_info[k]["top_words"][:4]),
@@ -108,18 +111,23 @@ def main():
 
     prev = 0.10
     itr = tr.index.get_indexer(subsample(tr, prev))
-    ical = cal.index.get_indexer(subsample(cal, prev))
+    ival = valid.index.get_indexer(subsample(valid, prev))
     ite = te.index.get_indexer(subsample(te, prev))
-    Htr, Hcal, Hte = hybrid(Xtr, Ztr, W_best), hybrid(Xcal, Zcal, W_best), hybrid(Xte, Zte, W_best)
+    iv = make_tfidf()
+    iscale = LingScaler().fit(Ltr[itr])
+    iv.fit(tr.clean.iloc[itr])
+    def matrix(rows, ling):
+        return hybrid(iv.transform(rows.clean),iscale.transform(ling),W_best)
+    Htr, Hval, Hte = matrix(tr,Ltr),matrix(valid,Lval),matrix(te,Lte)
     imb = {}
     m_plain = LogisticRegression(C=C_best, max_iter=4000).fit(Htr[itr], ytr[itr])
     m_bal = LogisticRegression(C=C_best, max_iter=4000, class_weight="balanced").fit(Htr[itr], ytr[itr])
     p_plain, p_bal = m_plain.predict_proba(Hte[ite])[:, 1], m_bal.predict_proba(Hte[ite])[:, 1]
     imb["Unweighted, threshold 0.5"] = scores(yte[ite], p_plain)
     imb["Class-weighted (balanced), threshold 0.5"] = scores(yte[ite], p_bal)
-    pc = m_plain.predict_proba(Hcal[ical])[:, 1]
+    pc = m_plain.predict_proba(Hval[ival])[:, 1]
     ths = np.linspace(0.05, 0.95, 91)
-    t_best = float(ths[np.argmax([f1_score(ycal[ical], pc >= t) for t in ths])])
+    t_best = float(ths[np.argmax([f1_score(yval[ival], pc >= t) for t in ths])])
     imb[f"Unweighted, F1-tuned threshold ({t_best:.2f})"] = scores(yte[ite], p_plain, t_best)
     imbalance = {"prevalence": prev, "n_train": int(len(itr)), "n_test": int(len(ite)),
                  "results": imb}

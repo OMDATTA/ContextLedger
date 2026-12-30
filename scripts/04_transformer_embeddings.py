@@ -5,6 +5,7 @@ training subsample and the full test split. For a fair comparison the TF-IDF
 and linguistic models are re-trained on the *same* 10k subsample.
 """
 import json
+import hashlib
 import time
 
 import numpy as np
@@ -20,15 +21,31 @@ N_TRAIN = 10000
 
 
 def embed(texts, cache):
-    if cache.exists():
+    texts=list(texts)
+    key = hashlib.sha256(json.dumps([MODEL,"chunks-v2",texts]).encode()).hexdigest()
+    stamp=cache.with_suffix(".sha256")
+    if cache.exists() and stamp.exists() and stamp.read_text()==key:
         return np.load(cache)
     from sentence_transformers import SentenceTransformer
     m = SentenceTransformer(MODEL)
-    m.max_seq_length = 256   # first ~200 words: headline + lede
+    m.max_seq_length = 256
     t = time.time()
-    E = m.encode(list(texts), batch_size=32, show_progress_bar=False, normalize_embeddings=True)
+    result=[]
+    for start in range(0,len(texts),64):
+        chunks,counts=[],[]
+        for text in texts[start:start+64]:
+            tokens=m.tokenizer.encode(text,add_special_tokens=False,truncation=False)
+            parts=[m.tokenizer.decode(tokens[i:i+240]) for i in range(0,len(tokens),240)] or [""]
+            chunks.extend(parts)
+            counts.append(len(parts))
+        vectors=m.encode(chunks,batch_size=32,show_progress_bar=False,normalize_embeddings=True)
+        for group in np.split(vectors,np.cumsum(counts)[:-1]):
+            avg=group.mean(axis=0)
+            result.append(avg/max(np.linalg.norm(avg),1e-9))
+    E=np.asarray(result)
+    np.save(cache,E)
+    stamp.write_text(key)
     print(f"encoded {len(texts)} in {time.time()-t:.0f}s")
-    np.save(cache, E)
     return E
 
 

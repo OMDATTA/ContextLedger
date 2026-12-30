@@ -74,7 +74,7 @@ def main():
         terms[i] = t
     coef = clf.coef_[0]
     model = {
-        "version": "1.0.0",
+        "version": "2.0.0",
         "trained_on": "ISOT Fake News Dataset (de-duplicated, source-scrubbed)",
         "positive_class": "misleading-like",
         "tfidf": {"ngram_range": [1, 2], "sublinear_tf": True, "norm": "l2",
@@ -91,7 +91,7 @@ def main():
     # typical vocabulary coverage (share of unigram tokens in vocab) for OOD warnings
     from fnd.text import tokenize
     vocab = vec.vocabulary_
-    cov = [np.mean([t in vocab for t in tokenize(x)]) for x in te.clean.sample(2000, random_state=0)]
+    cov = [np.mean([t in vocab for t in tokenize(x)]) for x in tr.clean.sample(min(2000,len(tr)), random_state=0)]
     model["train_vocab_coverage_p05"] = float(np.percentile(cov, 5))
     (WEB_DATA / "model.json").write_text(json.dumps(model, separators=(",", ":")))
 

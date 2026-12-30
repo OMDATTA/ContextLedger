@@ -17,12 +17,9 @@ from _common import DATA, REPORTS, SEED
 from fnd.features import LingScaler, hybrid, ling_matrix, make_tfidf
 from fnd.metrics import reliability, scores
 from fnd.text import scrub
+from fnd.splits import unique_articles
 
 N = 4000
-
-
-def key(s):
-    return s.str.lower().str.replace(r"[^a-z0-9]", "", regex=True).str[:400]
 
 
 def main():
@@ -38,10 +35,9 @@ def main():
     w["raw"] = (w["title"].fillna("") + ". " + w["text"].fillna("")).str.strip()
     w["clean"] = w["raw"].map(scrub)
     w = w[w["clean"].str.split().str.len() >= 30]
-    isot_keys = set(key(df["clean"]))
-    isot_titles = set(df["title"].str.strip().str.lower())
-    w = w[~key(w["clean"]).isin(isot_keys) & ~w["title"].fillna("").str.strip().str.lower().isin(isot_titles)]
-    w = w.drop_duplicates(subset=["clean"])
+    isot_titles = set(df["title"].dropna().str.strip().str.lower()) - {""}
+    w = w.loc[~w["title"].fillna("").str.strip().str.lower().isin(isot_titles)]
+    w = w.loc[unique_articles(w.clean,df.clean)]
     w = pd.concat([w[w.y == c].sample(N // 2, random_state=SEED) for c in (0, 1)])
 
     w[["title", "raw", "clean", "y"]].to_parquet(DATA / "welfake_ood.parquet", index=False)
@@ -55,7 +51,7 @@ def main():
     p = 1 / (1 + np.exp(-(cal_p["a"] * z + cal_p["b"])))
 
     out = {"dataset": "https://huggingface.co/datasets/davanstrien/WELFake", "n": int(len(w)),
-           "note": "Sampled after removing any article whose text or title also appears in ISOT.",
+           "note": "Filtered exact titles, normalised text and near-duplicate candidates. Publishers can overlap.",
            "scores": scores(w.y.values, p),
            "reliability": reliability(w.y.values, p, 10),
            "share_confident": float(np.mean((p > 0.9) | (p < 0.1)))}

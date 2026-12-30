@@ -28,7 +28,14 @@ See `reports/*.json`. Headline results:
 ## Explanations
 Because the model is linear, per-phrase contributions (`coef x tfidf`) and per-feature contributions (`coef x z`) are exact decompositions of the logit before calibration.
 
-## Ethical considerations
-* A false story written in a sober style will look "reliable", and an accurate story written in an excited style will look "misleading".
-* Associating a writing style with misinformation can unfairly penalise informal, activist or non-native writing.
-* The UI therefore uses resemblance language, shows calibrated probabilities instead of verdicts, never displays 0% or 100%, warns on short or unfamiliar text, and links to the limitations.
+## Reading a result
+
+A change in capitalization alone flips the predicted class on 13 of the 25 parity fixtures. These fixtures test agreement between implementations. They do not estimate population error. A changed number can leave a score unchanged. Review names, dates and figures against original reporting.
+
+The workspace withholds estimates for short, repetitive, low-coverage or predominantly non-Latin inputs. These are heuristics. They cannot reliably detect every unsupported language. Highlighted phrases approximate the location of model terms after preprocessing. Lexical matches in the Evidence view identify passages to read, without establishing agreement or truth. Avoid using scores for moderation or judgments about people and publishers.
+
+## Reproduction boundary
+
+The included weights and reports are from version 1. The revised pipeline introduces a separate validation split (65/10/10/15 train, validation, calibration and test), MinHash candidate retrieval with a Jaccard similarity check, and preprocessing fitted inside the topic and imbalance experiments. Near duplicates can still escape detection. The revised embedding experiment pools multiple chunks per article.
+
+The synthetic smoke test exercises fitting, calibration, export and browser parity. Full ISOT and WELFake evaluations must be rerun before attributing any metric to the revised pipeline.

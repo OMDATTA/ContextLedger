@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce every number in the README and on the website.
+# Rebuild research artifacts and the site model. Keep the hand-written README.
 set -euo pipefail
 cd "$(dirname "$0")/scripts"
 python3 01_prepare_data.py          # download ISOT, scrub, de-duplicate, split
@@ -11,4 +11,3 @@ python3 04_transformer_embeddings.py  # MiniLM embeddings (slow on CPU: ~15 min)
 python3 07_embeddings_ood.py        # embeddings vs TF-IDF out-of-distribution
 python3 08_build_site_data.py       # bundle reports -> web/assets/data/report.json
 node ../tests/parity.mjs           # browser model == Python model
-python3 09_render_readme.py         # README.md from template + reports
