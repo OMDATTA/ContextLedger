@@ -72,7 +72,7 @@ async def references(request: Lookup, response: Response):
                 WIKI,
                 params=params,
                 headers={
-                    "User-Agent": "ContextLedger/2.0 (https://github.com/OMDATTA/fake-news-misinformation-detector)"
+                    "User-Agent": "ContextLedger/2.0 (https://github.com/OMDATTA/ContextLedger)"
                 },
             )
             upstream.raise_for_status()

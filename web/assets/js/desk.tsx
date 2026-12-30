@@ -807,7 +807,7 @@ function Method() {
             Clear discards the active session. Exported files remain on your
             device.
           </p>
-          <a href="https://github.com/OMDATTA/fake-news-misinformation-detector/blob/master/docs/MODEL_CARD.md">
+          <a href="https://github.com/OMDATTA/ContextLedger/blob/master/docs/MODEL_CARD.md">
             Read the model card ↗
           </a>
         </aside>
@@ -1229,7 +1229,7 @@ function App() {
       </main>
       <footer>
         <span>ContextLedger · Kunal Datta</span>
-        <a href="https://github.com/OMDATTA/fake-news-misinformation-detector">
+        <a href="https://github.com/OMDATTA/ContextLedger">
           GitHub
         </a>
         <a href="./LICENSE.txt">Apache 2.0</a>
